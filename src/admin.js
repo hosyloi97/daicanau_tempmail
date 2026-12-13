@@ -1,3 +1,4 @@
+import {allProfiles} from '../public/theme-profiles.js';
 import {DAY,HOUR,uid,now,first,all,run,respond,fail,normalize,domainValid,clip,isAdmin,record,limit,digest} from './helpers.js';
 import {config,saveConfig,pages} from './config.js';
 import {CONTENT} from './defaults.js';
@@ -18,7 +19,7 @@ export async function adminRoutes(req,env,user,path,method,b){
  if(method==='GET'&&path==='/api/admin/pages')return respond({pages:await pages(db)});
  if(method==='GET'&&path==='/api/admin/settings')return respond({config:await config(db),history:await all(db,'SELECT id,created_at,value FROM theme_history ORDER BY created_at DESC LIMIT 20')});
  if(method==='POST'&&path==='/api/admin/settings'){const c=await saveConfig(db,b);await record(db,user,'settings.update','site');return respond({config:c})}
- if(method==='POST'&&path==='/api/admin/theme-restore'){const row=await first(db,'SELECT value FROM theme_history WHERE id=?',b.id);if(!row)return fail('Không tìm thấy phiên bản.',404,'notFound');const c=await saveConfig(db,JSON.parse(row.value));await record(db,user,'theme.restore',b.id);return respond({config:c})}
+ if(method==='POST'&&path==='/api/admin/theme-restore'){const row=await first(db,'SELECT value FROM theme_history WHERE id=?',b.id);if(!row)return fail('Không tìm thấy phiên bản.',404,'notFound');const previous=JSON.parse(row.value);const c=await saveConfig(db,{...previous,themeProfiles:allProfiles(previous)});await record(db,user,'theme.restore',b.id);return respond({config:c})}
  if(method==='POST'&&path==='/api/admin/domains'){
   const name=normalize(b.name);if(!domainValid(name))return fail('Tên miền không hợp lệ.',400,'invalid');
   // Native routing needs separate Cloudflare setup; default to disabled awaiting confirmation.
