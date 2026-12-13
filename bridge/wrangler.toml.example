@@ -1,0 +1,7 @@
+name = "daicanau-domain-bridge"
+main = "index.js"
+compatibility_date = "2026-12-13"
+workers_dev = false
+[vars]
+DOMAIN = "example.com"
+SERVICE_ORIGIN = "https://mail.daicanau.site"

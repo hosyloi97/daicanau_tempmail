@@ -1,0 +1,17 @@
+import {$,t,ls,save,esc} from './util.js';
+export const themes=[['tet','Tết Đinh Mùi 2027','Lunar New Year 2027','#8d1a2a','#e7bf70','🏮'],['classic','Classic Green','Classic Green','#115b48','#b6e8cb','✉'],['dark','Midnight Dark','Midnight Dark','#172033','#a8b3ff','☾'],['blue','Modern Blue','Modern Blue','#23479b','#b2d2ff','◆'],['midautumn','Trung Thu','Mid-Autumn','#433080','#f5c46b','🌕'],['christmas','Giáng sinh','Christmas','#20573b','#f0c380','❄']];
+export function themeCards(current){return '<div class="theme-grid">'+themes.map(([id,vi,en,c,a,s])=>'<button type="button" class="theme-card '+(current===id?'active':'')+'" data-theme-choice="'+id+'"><span class="sample" style="background:'+c+';border-bottom:6px solid '+a+'">'+s+'</span><strong>'+esc(t(vi,en))+'</strong></button>').join('')+'</div>'}
+export function activeTheme(c){const local=ls('dcm_theme');return c.allowPersonalTheme&&themes.some(x=>x[0]===local)?local:c.theme||'tet'}
+export function motion(c){return c.animation==='off'?'off':ls('dcm_motion',c.animation||'full')}
+export function applyTheme(c){
+ const theme=activeTheme(c),m=motion(c),root=document.documentElement;root.dataset.theme=theme;root.dataset.motion=m;
+ root.style.removeProperty('--primary');root.style.removeProperty('--primary2');root.style.removeProperty('--accent');
+ if(theme===c.theme){if(/^#[0-9a-f]{6}$/i.test(c.primary||''))root.style.setProperty('--primary',c.primary);if(/^#[0-9a-f]{6}$/i.test(c.accent||''))root.style.setProperty('--accent',c.accent)}
+ const decor=$('#decor');decor.replaceChildren();
+ if(theme==='tet'&&m!=='off'&&c.petals!==false){for(let i=0;i<(m==='light'?6:15);i++){const p=document.createElement('span');p.className='petal '+(i%3===0?'pink':'');p.style.setProperty('--x',((i*19.3)%100)+'vw');p.style.setProperty('--delay',(-i*1.7)+'s');p.style.setProperty('--size',(.45+(i%5)*.15));decor.append(p)}}
+}
+export function banner(c){if(activeTheme(c)!=='tet')return '';
+ return '<section class="festive-banner"><div class="festive-copy"><div class="banner-kicker">'+t('Xuân Đinh Mùi · 2027','Lunar New Year · 2027')+'</div><h2>'+esc(t(c.bannerVi,c.bannerEn))+'</h2><p>'+t('An khang thịnh vượng · Vạn sự như ý','Wishing you prosperity and good fortune')+'</p></div>'+(c.countdown?'<div id="countdown" class="countdown" aria-label="'+t('Đếm ngược Tết','New Year countdown')+'"></div>':'')+'<img class="mascot" src="/assets/goat.svg" alt="">'+(c.lanterns?'<span class="lantern"></span><span class="lantern second"></span>':'')+'</section>'
+}
+export function countdown(){const node=$('#countdown');if(!node)return;const ms=Math.max(0,Date.parse('2027-02-06T00:00:00+07:00')-Date.now()),seconds=Math.floor(ms/1000);const units=[[Math.floor(seconds/86400),t('Ngày','Days')],[Math.floor(seconds/3600)%24,t('Giờ','Hours')],[Math.floor(seconds/60)%60,t('Phút','Min')],[seconds%60,t('Giây','Sec')]];node.innerHTML=units.map(([v,l])=>'<span class="count-unit"><b>'+String(v).padStart(2,'0')+'</b><small>'+l+'</small></span>').join('')}
+export function celebrate(c,kind='mail'){if(activeTheme(c)!=='tet'||motion(c)==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<8;i++){const p=document.createElement('span');p.className='party';p.textContent=kind==='register'?['✨','🎆','🌸'][i%3]:['🧧','✨','🌸'][i%3];p.style.setProperty('--x',20+i*8+'vw');p.style.setProperty('--y',55+(i%3)*5+'vh');document.body.append(p);setTimeout(()=>p.remove(),1450)}}
