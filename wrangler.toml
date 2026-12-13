@@ -1,0 +1,19 @@
+name = "daicanau-tempmail"
+main = "src/index.js"
+compatibility_date = "2026-12-13"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+PUBLIC_ORIGIN = "https://mail.daicanau.site"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "daicanau-tempmail"
+database_id = "8d51bde8-5515-4f2e-9a31-b6f6d18f736c"
+
+[triggers]
+crons = ["17 3 * * *"]

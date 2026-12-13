@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Nhận email tạm thời, quản lý hộp thư công khai hoặc riêng tư.">
+  <title>Daicanau Mail — Email tạm thời</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <a class="brand" href="/"><div class="brand-icon">✉</div><span>daicanau<span class="brand-accent">mail.</span><small>EMAIL TẠM THỜI</small></span></a>
+    <button class="primary create-new" id="newBox"><span class="plus">+</span> Tạo email mới</button>
+    <div class="nav-label">HỘP THƯ</div>
+    <button class="nav active" id="currentNav"><span class="nav-icon">▣</span> Hộp thư hiện tại</button>
+    <button class="nav" id="openNav"><span class="nav-icon">↗</span> Mở địa chỉ khác</button>
+    <div class="nav-label sub-title">EMAIL RIÊNG CỦA TÔI</div>
+    <div id="mine" class="mine"><p>Đăng nhập để tạo và quản lý địa chỉ dành riêng cho m.</p></div>
+    <div class="sidebar-bottom"><div class="privacy-icon">◉</div><div><strong>Riêng tư theo tài khoản</strong><p>Hộp thư thành viên không thể bị người khác truy cập.</p></div></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div><div class="breadcrumb">Daicanau Mail <span>/</span> Hộp thư</div><h1>Hộp thư của m</h1></div><div class="account" id="account"><span class="guest-badge"><i></i> Khách</span><button id="login" class="outline">Đăng nhập</button></div></header>
+    <div class="content">
+      <section class="address-card">
+        <div class="address-top"><div class="address-label">ĐỊA CHỈ EMAIL HIỆN TẠI</div><span id="visibility" class="tag neutral">Chưa có địa chỉ</span></div>
+        <div class="address-line"><div><div id="mailAddress" class="address">Tạo một địa chỉ email</div><p id="addressNote" class="address-note">Tạo email ngẫu nhiên hoặc tự chọn tên để bắt đầu nhận thư.</p></div><button class="copy" id="copy" disabled><span>▢</span> Sao chép</button></div>
+        <div class="address-actions"><button class="white" id="random"><span>⟳</span> Tạo ngẫu nhiên</button><button class="ghost" id="custom"><span>＋</span> Tự đặt tên</button><span class="secure-note" id="privacyNote">Chỉ public nếu chưa đăng nhập.</span></div>
+      </section>
+      <section class="inbox" aria-label="Hộp thư đến">
+        <div class="inbox-head"><div><div class="inbox-title"><h2>Hộp thư đến</h2><span class="count" id="count">0</span></div><p id="syncState">Chọn một địa chỉ để bắt đầu nhận thư</p></div><button class="outline refresh" id="refresh" disabled><span>↻</span> Làm mới</button></div>
+        <div class="inbox-grid">
+          <div class="message-list" id="list">
+            <div class="empty"><div class="empty-icon">✉</div><strong>Chưa có thư nào</strong><p>Thư mới sẽ tự động xuất hiện tại đây.</p></div>
+          </div>
+          <div class="message-view" id="detail"><div class="detail-empty"><span>▤</span><strong>Chọn một email để đọc</strong><p>Nội dung thư sẽ hiển thị ở đây.</p></div></div>
+        </div>
+        <div class="inbox-footer"><span class="status" id="status"><i></i> Sẵn sàng</span><div class="pages"><button id="prev" class="outline" disabled>Trước</button><span id="pageNum">Trang 1</span><button id="next" class="outline" disabled>Sau</button></div></div>
+      </section>
+      <div class="notice"><span class="notice-icon">i</span><div><strong>Lưu ý về email tạm thời</strong><p>Hộp thư công khai có thể được người khác mở bằng địa chỉ email. Không dùng hộp thư này cho thông tin quan trọng hoặc mật khẩu tài khoản chính. Nội dung email chỉ hiển thị dạng văn bản an toàn.</p></div></div>
+    </div>
+  </main>
+</div>
+<dialog id="boxDialog"><form id="boxForm"><div class="dialog-top"><div><h2 id="dialogTitle">Tạo email mới</h2><p id="dialogDesc">Chọn tên và tên miền cho email của m.</p></div><button type="button" class="close" id="closeDialog" aria-label="Đóng">×</button></div>
+<div id="createFields"><label for="local">Tên email <small>Để trống để tạo ngẫu nhiên</small></label><div class="address-input"><input id="local" autocomplete="off" maxlength="48" placeholder="ten-email"><span>@</span><select id="domain" aria-label="Tên miền" required></select></div>
+<div id="visibilityChoices"><label>Quyền truy cập</label><div class="choice-grid"><label class="choice"><input type="radio" name="visibility" value="public" checked><span><strong>Công khai</strong><small>Ai biết địa chỉ cũng có thể đọc.</small></span></label><label class="choice" id="privateChoice"><input type="radio" name="visibility" value="private"><span><strong>Riêng tư</strong><small>Chỉ tài khoản của m sở hữu.</small></span></label></div></div></div>
+<div id="openFields" hidden><label for="openAddress">Địa chỉ email đầy đủ</label><input id="openAddress" type="email" placeholder="ten-email@daicanau.site" autocomplete="off"></div>
+<div class="form-error" id="formError" aria-live="polite"></div><button class="primary submit" id="submitBox" type="submit">Tạo email</button></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
