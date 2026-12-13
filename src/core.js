@@ -15,7 +15,7 @@ async function assets(req,env,url){
  const route=uiPaths.has(p)||splitAddress(p.slice(1));
  const response=await env.ASSETS.fetch(route?new Request(url.origin+'/',req):req);
  const h=new Headers(response.headers);
- h.set('content-security-policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'");
+ h.set('content-security-policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'");
  h.set('x-content-type-options','nosniff');h.set('referrer-policy','no-referrer');h.set('permissions-policy','camera=(), microphone=(), geolocation=()');
  if(route)h.set('cache-control','no-cache, no-store');
  return new Response(response.body,{status:response.status,headers:h});
@@ -46,7 +46,7 @@ async function handle(req,env){
  if(method==='GET'&&path==='/api/status')return respond({status:cfg.maintenance?'maintenance':'operational',domains:await all(db,"SELECT name,enabled,health,checked_at,last_received FROM domains WHERE kind IN ('community','official') ORDER BY name"),time:now()});
  if(method==='GET'&&path.startsWith('/api/pages/')){const p=await page(db,path.split('/').pop());return p?respond({page:p}):fail('Không tìm thấy.',404,'notFound')}
  if(cfg.maintenance&&user?.role!=='admin'&&method!=='GET'&&!path.startsWith('/api/tickets'))return fail('Hệ thống đang bảo trì.',503,'maintenance');
- let b={};if(method==='POST'){try{b=await body(req, (path.startsWith('/api/admin/pages/')||path==='/api/mailboxes/bulk-delete')?65536:16000)}catch{return fail('Dữ liệu không hợp lệ.',400,'invalid')}}
+ let b={};if(method==='POST'){try{b=await body(req, (path.startsWith('/api/admin/pages/')||path==='/api/admin/settings'||path==='/api/mailboxes/bulk-delete')?65536:16000)}catch{return fail('Dữ liệu không hợp lệ.',400,'invalid')}}
  if(path.startsWith('/api/admin/'))return adminRoutes(req,env,user,path,method,b);
  if(path.startsWith('/api/keys'))return (await keys(req,env,user,path,method,b))||fail('Không tìm thấy.',404);
  if(method==='POST'&&path==='/api/auth/change')return passwordChange(req,env,user,b);
