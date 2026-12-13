@@ -25,7 +25,7 @@ const splitAddress = address => {const p=normalize(address).split('@');return p.
 const base = 'SELECT m.id,m.local_part,m.visibility,m.owner_id,m.created_at,d.name AS domain FROM mailboxes m JOIN domains d ON d.id=m.domain_id';
 const dto = (m,user) => ({id:m.id,address:m.local_part+'@'+m.domain,visibility:m.visibility,owned:!!user&&m.owner_id===user.id,createdAt:m.created_at});
 const allowed = (m,user) => m && (m.visibility==='public'||(user && m.owner_id===user.id));
-const oauthReady = env => !!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET&&env.PUBLIC_ORIGIN);
+
 async function currentUser(req, env) {
   const raw=cookies(req)[cookieName(env,'tm_session')];
   if(!raw || !/^[a-f0-9]{64}$/.test(raw))return null;
@@ -45,33 +45,32 @@ async function getBody(req){
   const t=await req.text(); if(t.length>4096)throw new Error('bad-body');
   const value=JSON.parse(t); if(!value || typeof value!=='object'||Array.isArray(value))throw new Error('bad-body');return value;
 }
-async function oauthStart(req,env){
-  if(!oauthReady(env))return fail('Chưa cấu hình đăng nhập Google.',503);
-  if(!await limit(req,env,'oauth',30,HOUR))return fail('Thử lại sau.',429);
-  const state=token(), verifier=token();
-  const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(verifier))))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
-  const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  u.search=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:origin(env)+'/api/auth/callback',response_type:'code',scope:'openid email profile',state,code_challenge:challenge,code_challenge_method:'S256'}).toString();
-  return redirect(u.toString(),[cookie(env,'tm_state',state,600),cookie(env,'tm_pkce',verifier,600)]);
+async function passwordHash(password,salt){
+  const key=await crypto.subtle.importKey('raw',te.encode(password),'PBKDF2',false,['deriveBits']);
+  // Workers Web Crypto supports up to 100000 PBKDF2 iterations per call.
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:te.encode(salt),iterations:100000},key,256));
 }
-async function oauthCallback(req,env,url){
-  const rawCookies=cookies(req);
-  const c=Object.fromEntries(['tm_state','tm_pkce','tm_session'].map(n=>[n,rawCookies[cookieName(env,n)]]));
-  const clear=[cookie(env,'tm_state','',0),cookie(env,'tm_pkce','',0)];
-  const denied=()=>redirect(origin(env)+'/?auth=failed',clear);
-  if(!oauthReady(env)||!c.tm_state||!c.tm_pkce||url.searchParams.get('state')!==c.tm_state||!url.searchParams.get('code'))return denied();
-  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({code:url.searchParams.get('code'),client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:origin(env)+'/api/auth/callback',grant_type:'authorization_code',code_verifier:c.tm_pkce})});
-  if(!r.ok)return denied();
-  const t=await r.json();if(!t.access_token)return denied();
-  const p=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{authorization:'Bearer '+t.access_token}});
-  if(!p.ok)return denied();
-  const info=await p.json();
-  if(typeof info.sub!=='string'||!info.sub||info.email_verified!==true||typeof info.email!=='string')return denied();
-  const user=await first(env.DB,'INSERT INTO users(id,google_sub,name,email,created_at) VALUES (?,?,?,?,?) ON CONFLICT(google_sub) DO UPDATE SET name=excluded.name,email=excluded.email RETURNING id',uid(),info.sub,String(info.name||info.email).slice(0,150),info.email.slice(0,320),now());
-  if(c.tm_session)await run(env.DB,'DELETE FROM sessions WHERE token_hash=?',await digest(c.tm_session));
-  const raw=token(), seconds=30*86400;
+function equalHash(a,b){let diff=a.length^b.length;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^(b.charCodeAt(i)||0);return diff===0;}
+async function passwordAuth(req,env,register){
+  if(!await limit(req,env,register?'register':'login',register?5:20,HOUR))return fail('Thử lại sau.',429);
+  let b;try{b=await getBody(req)}catch{return fail('Dữ liệu không hợp lệ.')}
+  const username=normalize(b.username), password=b.password;
+  if(!/^[a-z0-9_]{3,32}$/.test(username)||typeof password!=='string'||password.length<10||password.length>128)return fail('Username gồm 3–32 chữ, số hoặc dấu gạch dưới; mật khẩu 10–128 ký tự.');
+  let user;
+  if(register){
+    const id=uid(),salt=token(),hash=await passwordHash(password,salt);
+    user=await first(env.DB,'INSERT INTO users(id,google_sub,name,email,created_at,username,password_hash,password_salt) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(username) DO NOTHING RETURNING id',id,'local:'+id,username,'',now(),username,hash,salt);
+    if(!user)return fail('Username đã được sử dụng.',409);
+  }else{
+    if(!await limit(req,env,'login-account',10,15*60000,{id:username}))return fail('Thử lại sau.',429);
+    user=await first(env.DB,'SELECT id,password_hash,password_salt FROM users WHERE username=?',username);
+    const hash=await passwordHash(password,user?.password_salt||'0'.repeat(64));
+    if(!user||!equalHash(hash,user.password_hash||''))return fail('Sai username hoặc mật khẩu.',401);
+  }
+  const old=cookies(req)[cookieName(env,'tm_session')];if(old)await run(env.DB,'DELETE FROM sessions WHERE token_hash=?',await digest(old));
+  const raw=token(),seconds=30*86400;
   await run(env.DB,'INSERT INTO sessions(token_hash,user_id,expires_at) VALUES (?,?,?)',await digest(raw),user.id,now()+seconds*1000);
-  return redirect(origin(env)+'/',[...clear,cookie(env,'tm_session',raw,seconds)]);
+  return respond({ok:true},register?201:200,{'set-cookie':cookie(env,'tm_session',raw,seconds)});
 }
 async function handle(req,env){
   const url=new URL(req.url), path=url.pathname, method=req.method, db=env.DB;
@@ -85,10 +84,10 @@ async function handle(req,env){
   }
   if(!['GET','POST'].includes(method))return fail('Không hỗ trợ.',405);
   if(method==='POST' && req.headers.get('origin')!==url.origin)return fail('Yêu cầu không hợp lệ.',403);
-  if(method==='GET'&&path==='/api/auth/google')return oauthStart(req,env);
-  if(method==='GET'&&path==='/api/auth/callback')return oauthCallback(req,env,url);
+  if(method==='POST'&&path==='/api/auth/register')return passwordAuth(req,env,true);
+  if(method==='POST'&&path==='/api/auth/login')return passwordAuth(req,env,false);
   const user=await currentUser(req,env);
-  if(method==='GET'&&path==='/api/me')return respond({user,loginAvailable:oauthReady(env)});
+  if(method==='GET'&&path==='/api/me')return respond({user,loginAvailable:true});
   if(method==='POST'&&path==='/api/logout'){
     const raw=cookies(req)[cookieName(env,'tm_session')];if(raw)await run(db,'DELETE FROM sessions WHERE token_hash=?',await digest(raw));
     return respond({ok:true},200,{'set-cookie':cookie(env,'tm_session','',0)});

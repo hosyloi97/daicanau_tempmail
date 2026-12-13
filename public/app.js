@@ -1,3 +1,4 @@
+import {findCodes} from './otp.js';
 const $ = id => document.getElementById(id);
 let user=null, domains=[], active=null, messages=[], page=0, hasMore=false, selected=null, dialogMode='create', busy=false, seq=0, detailSeq=0;
 let toastTimer;
@@ -20,7 +21,7 @@ function renderAccount(loginAvailable){
     $('account').append(el('span','account-name',user.name));
     const out=el('button','outline','Đăng xuất');out.addEventListener('click',async()=>{try{await post('/logout',{});location.replace('/')}catch(e){toast(e.message)}});$('account').append(out)
   }else{
-    const badge=el('span','guest-badge','Khách');badge.prepend(el('i'));const login=el('button','outline','Đăng nhập');login.onclick=()=>loginAvailable?location.assign('/api/auth/google'):toast('Quản trị viên chưa cấu hình đăng nhập Google.');
+    const badge=el('span','guest-badge','Khách');badge.prepend(el('i'));const login=el('button','outline','Đăng nhập');login.onclick=()=>showAuth(false);
     $('account').append(badge,login)
   }
   $('privateChoice').querySelector('input').disabled=!user;
@@ -74,6 +75,7 @@ async function readMessage(id){
     const {message:m}=await api('/mailboxes/'+mailbox+'/messages/'+id);if(req!==detailSeq||active?.id!==mailbox)return;
     const d=el('div','message-content');d.append(el('h3','',m.subject),el('p','message-meta','Từ: '+m.sender),el('p','message-meta','Gửi đến: '+active.address),el('p','message-meta','Nhận lúc: '+formatDate(m.receivedAt)));
     if(m.attachmentCount)d.append(el('p','message-meta','File đính kèm: '+m.attachmentCount+' (bản này chưa hỗ trợ tải)'));
+    const codes=findCodes(m.subject,m.body);if(codes.length){const panel=el('div','otp-panel');panel.append(el('strong','','Mã xác minh'));for(const code of codes){const b=el('button','otp-code',code+'  ▢');b.onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('Đã sao chép mã '+code+' vào clipboard!')}catch{toast('Không thể sao chép tự động.')}};panel.append(b)}d.append(panel)}
     d.append(el('pre','',m.body||'Thư không có nội dung văn bản.'));$('detail').replaceChildren(d);
   }catch(e){if(req===detailSeq)$('detail').replaceChildren(el('div','message-content',e.message))}
 }
@@ -112,3 +114,8 @@ async function init(){
   }catch(e){toast(e.message);$('syncState').textContent=e.message}
 }
 init();setInterval(()=>{if(active&&!document.hidden)refresh()},15000);
+
+let registering=false;
+function showAuth(mode){registering=mode;$('authTitle').textContent=mode?'Đăng ký':'Đăng nhập';$('authSubmit').textContent=mode?'Tạo tài khoản':'Đăng nhập';$('authSwitch').textContent=mode?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký';$('authConfirmWrap').hidden=!mode;$('authConfirm').required=mode;$('authPassword').autocomplete=mode?'new-password':'current-password';$('authError').textContent='';$('authPassword').value='';$('authConfirm').value='';if(!$('authDialog').open)$('authDialog').showModal();}
+$('authSwitch').onclick=()=>showAuth(!registering);$('authClose').onclick=()=>$('authDialog').close();
+$('authForm').onsubmit=async e=>{e.preventDefault();const password=$('authPassword').value;if(registering&&password!==$('authConfirm').value){$('authError').textContent='Mật khẩu không khớp.';return}$('authSubmit').disabled=true;try{await post('/auth/'+(registering?'register':'login'),{username:$('authUsername').value,password});location.reload()}catch(e){$('authError').textContent=e.message}finally{$('authSubmit').disabled=false}};

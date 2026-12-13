@@ -8,13 +8,13 @@ const ORIGIN='https://mail.daicanau.site';
 const digest=async s=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))).toString('hex');
 function setup(){
   const sqlite=new DatabaseSync(':memory:');
-  sqlite.exec('PRAGMA foreign_keys=ON;'+schema);
+  sqlite.exec('PRAGMA foreign_keys=ON;'+schema+readFileSync(new URL('../migrations/0002_password_auth.sql',import.meta.url),'utf8'));
   const DB={prepare(sql){let params=[];return {bind(...args){params=args;return this},async first(){return sqlite.prepare(sql).get(...params)||null},async all(){return {results:sqlite.prepare(sql).all(...params)}},async run(){sqlite.prepare(sql).run(...params);return {success:true}}}}};
   return {env:{DB,PUBLIC_ORIGIN:ORIGIN,RATE_SECRET:'test-only',ASSETS:{async fetch(){return new Response('site')}}},sqlite}
 }
 async function session(sqlite,id){
   const raw=(id==='a'?'a':'b').repeat(64);
-  sqlite.prepare('INSERT INTO users VALUES (?,?,?,?,?)').run(id,'sub-'+id,'User '+id,id+'@example.com',Date.now());
+  sqlite.prepare('INSERT INTO users(id,google_sub,name,email,created_at) VALUES (?,?,?,?,?)').run(id,'sub-'+id,'User '+id,id+'@example.com',Date.now());
   sqlite.prepare('INSERT INTO sessions VALUES (?,?,?)').run(await digest(raw),id,Date.now()+600000);
   return raw;
 }
@@ -83,43 +83,15 @@ test('CSRF, session expiry, logout and cleanup never delete mail',async()=>{
   assert.equal((await request(env,'/mine',{auth:a})).status,401);
   await cleanup(env);assert.equal(sqlite.prepare('SELECT count(*) AS n FROM messages').get().n,1);
 });
-test('API never returns cacheable mailbox responses; OAuth state mismatch fails closed',async()=>{
-  const {env}=setup();
-  const r=await request(env,'/domains');assert.match(r.headers.get('cache-control'),/no-store/);
-  env.GOOGLE_CLIENT_ID='demo';env.GOOGLE_CLIENT_SECRET='demo';
-  const redirect=await fetchHandler(new Request(ORIGIN+'/api/auth/callback?state=wrong&code=bad',{headers:{cookie:'__Host-tm_state=right; __Host-tm_pkce=verifier'}}),env);
-  assert.equal(redirect.status,303);assert.match(redirect.headers.get('location'),/auth=failed/);
-});
-test('OAuth start uses secure host-only cookies, PKCE, and only configured redirect',async()=>{
-  const {env}=setup();env.GOOGLE_CLIENT_ID='demo';env.GOOGLE_CLIENT_SECRET='demo';
-  const r=await fetchHandler(new Request(ORIGIN+'/api/auth/google'),env);assert.equal(r.status,303);
-  const u=new URL(r.headers.get('location'));assert.equal(u.hostname,'accounts.google.com');assert.equal(u.searchParams.get('redirect_uri'),ORIGIN+'/api/auth/callback');assert.equal(u.searchParams.get('code_challenge_method'),'S256');
-  assert.match(r.headers.get('set-cookie'),/__Host-tm_state=/);assert.match(r.headers.get('set-cookie'),/Secure/);
-});
-test('OAuth success creates one stable user and only hashed session tokens',async()=>{
-  const {env,sqlite}=setup();env.GOOGLE_CLIENT_ID='demo';env.GOOGLE_CLIENT_SECRET='demo';
-  const orig=globalThis.fetch;
-  globalThis.fetch=async (url,opts)=>{
-    if(url==='https://oauth2.googleapis.com/token'){
-      assert.equal(opts.body.get('code_verifier'),'verifier');
-      return Response.json({access_token:'mock-access'});
-    }
-    if(url==='https://openidconnect.googleapis.com/v1/userinfo'){
-      assert.equal(opts.headers.authorization,'Bearer mock-access');
-      return Response.json({sub:'stable-sub',name:'Member',email:'member@example.com',email_verified:true});
-    }
-    throw new Error('unexpected remote');
-  };
-  try{
-    for(let i=0;i<2;i++){
-      const r=await fetchHandler(new Request(ORIGIN+'/api/auth/callback?state=state&code=code',{headers:{cookie:'__Host-tm_state=state; __Host-tm_pkce=verifier'}}),env);
-      assert.equal(r.status,303);assert.equal(r.headers.get('location'),ORIGIN+'/');
-      const raw=r.headers.getSetCookie().find(c=>c.startsWith('__Host-tm_session=')).match(/__Host-tm_session=([a-f0-9]+)/)[1];
-      assert.equal(sqlite.prepare('SELECT count(*) AS n FROM sessions WHERE token_hash=?').get(raw).n,0);
-      const me=await request(env,'/me',{auth:raw});assert.equal(me.data.user.email,'member@example.com');
-    }
-    assert.equal(sqlite.prepare('SELECT count(*) AS n FROM users').get().n,1);
-  }finally{globalThis.fetch=orig}
+test('password registration, login, session and uniqueness',async()=>{
+ const {env,sqlite}=setup();const body={username:'Example',password:'long-password-123'};
+ const r=await request(env,'/auth/register',{body});assert.equal(r.status,201);
+ const raw=r.headers.get('set-cookie').match(/tm_session=([a-f0-9]+)/)[1];
+ assert.equal((await request(env,'/me',{auth:raw})).data.user.name,'example');
+ assert.equal((await request(env,'/auth/register',{body})).status,409);
+ assert.equal((await request(env,'/auth/login',{body:{...body,password:'wrong-password'}})).status,401);
+ assert.equal((await request(env,'/auth/login',{body})).status,200);
+ assert.notEqual(sqlite.prepare('SELECT password_hash FROM users').get().password_hash,body.password);
 });
 test('large email is rejected before parsing; HTML-only message is converted to text',async()=>{
   const {env}=setup();const m=(await request(env,'/mailboxes',{body:box('safe')})).data.mailbox;
