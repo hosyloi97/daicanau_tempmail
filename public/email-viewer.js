@@ -1,4 +1,4 @@
-import './email-sanitizer.js?v=3.0';
+import './email-sanitizer.js?v=3.1';
 
 // Unlike the previous external iframe page, srcdoc never navigates to a route
 // that Cloudflare or the browser may refuse. The email is rebuilt in an inert

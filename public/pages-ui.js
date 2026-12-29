@@ -1,6 +1,6 @@
 import {bindMusicSettings} from './music.js';
-import {$,$$,esc,t,lang,ls,save,localJSON,date,number,api,post,del,toast,copy,modal,confirmModal,icon,download} from './util.js?v=3.0';
-import {themes,themeCards,activeTheme,motion,applyTheme} from './theme.js';
+import {$,$$,esc,t,lang,ls,save,localJSON,date,number,api,post,del,toast,copy,modal,confirmModal,icon,download} from './util.js?v=3.1';
+import {themes,themeCards,activeTheme,motion,applyTheme} from './theme.js?v=3.1';
 const typeName=k=>({official:'Official',community:'Community',private:'Private',members:'Members Only'}[k]||k);
 export const healthLabel=d=>!d.enabled?t('Đã tắt','Disabled'):d.health==='mx-ok'?t('MX hợp lệ','MX detected'):d.health==='no-mx'?t('Không có MX','No MX'):d.health==='mx-other'?t('MX khác','Other MX'):d.health==='txt-missing'?t('Thiếu TXT xác minh','Verification TXT missing'):t('Chưa kiểm tra','Not checked');
 const healthClass=d=>!d.enabled||['no-mx','txt-missing'].includes(d.health)?'bad':d.health==='mx-ok'?'good':'warn';

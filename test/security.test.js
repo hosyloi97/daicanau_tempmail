@@ -259,7 +259,7 @@ test('email policies preserve script and connection isolation while permitting H
 
 test('frontend JS and CSS avoid stale caching while the mail-frame CSP stays intact',async()=>{
  const {env}=setup();
- for(const path of ['/boot.js?v=3.0','/app.js?v=3.0','/email-viewer.js?v=3.0','/style.css?v=3.0']){
+ for(const path of ['/boot.js?v=3.1','/app.js?v=3.1','/email-viewer.js?v=3.1','/style.css?v=3.1']){
   const r=await fetchHandler(new Request(ORIGIN+path),env);
   assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);
   assert.match(r.headers.get('content-security-policy'),/script-src 'self'/);

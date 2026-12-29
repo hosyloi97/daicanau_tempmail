@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {once} from 'node:events';
 import {createInboxFixtureServer} from './inbox-browser-server.js';
+import {WORKSPACE_PALETTES} from '../public/workspace-palette.js';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
 const server=createInboxFixtureServer();
@@ -36,6 +37,26 @@ try{
  await page.locator('#compact-inbox-setting').check();await page.locator('.brand[data-nav="/"]').click();await page.locator('.compact-inbox').waitFor();
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'desktop/mobile layout overflows');
+ // Check actual computed colors on both breakpoints for every theme.
+ const cssRgb=hex=>'rgb('+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')+')';
+ for(const [id,palette] of Object.entries(WORKSPACE_PALETTES)){
+  await page.evaluate(id=>localStorage.setItem('dcm_theme',id),id);
+  await page.reload();await page.locator('.mailbox-workspace').waitFor();
+  assert.equal(await page.locator('html').getAttribute('data-theme'),id);
+  for(const width of [1350,390,320]){
+   await page.setViewportSize({width,height:900});
+   const result=await page.evaluate(()=>{
+    const css=selector=>getComputedStyle(document.querySelector(selector));
+    return {hero:css('.mailbox-workspace').backgroundImage,head:css('.inbox-head').backgroundColor,filter:css('.inbox-filter').backgroundColor,base:css('.inbox').backgroundColor,address:css('.address-display').backgroundColor,overflows:document.documentElement.scrollWidth>innerWidth+1};
+   });
+   assert.ok(result.hero.includes(cssRgb(palette.primary))&&result.hero.includes(cssRgb(palette.deep)),id+' hero gradient');
+   assert.equal(result.head,cssRgb(palette.primary),id+' inbox header');
+   assert.equal(result.filter,cssRgb(palette.soft),id+' filter strip');
+   assert.equal(result.base,cssRgb(palette.base),id+' inbox surface');
+   assert.equal(result.address,cssRgb(palette.deep),id+' address inset');
+   assert.equal(result.overflows,false,id+' at '+width+'px');
+  }
+ }
  assert.deepEqual(errors,[]);
- console.log('PASS: quick/custom/create, clipboard, QR, reader, plain text, recent domains, sidebar, settings, mobile');
+ console.log('PASS: quick/custom/create, clipboard, QR, reader, plain text, recent domains, sidebar, settings, all six themes at desktop/mobile');
 }finally{await browser?.close();server.close()}

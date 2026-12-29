@@ -1,4 +1,4 @@
-import {esc,icon} from './util.js?v=3.0';
+import {esc,icon} from './util.js?v=3.1';
 
 // Stable group keys are independent of translated labels and current URLs.
 export function renderSidebarAccordion(groups,opened,isCurrent){

@@ -1,7 +1,7 @@
 // Load the versioned module graph and surface a useful error if any asset is stale
 // or missing. This script intentionally has no static module imports.
 (async()=>{
- try{await import('/app.js?v=3.0')}
+ try{await import('/app.js?v=3.1')}
  catch(error){
   console.error('Daicanau Mail boot failed:',error);
   const app=document.getElementById('app');if(!app)return;
