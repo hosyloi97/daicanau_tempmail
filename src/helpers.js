@@ -1,4 +1,4 @@
-export const te=new TextEncoder(), HOUR=3600000, DAY=86400000, MAX_BODY=120000, MAX_RAW=2*1024*1024;
+export const te=new TextEncoder(), HOUR=3600000, DAY=86400000, MAX_RAW=2*1024*1024;
 export const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
 export const token=()=>hex(crypto.getRandomValues(new Uint8Array(32)));
 export const uid=()=>crypto.randomUUID(), now=()=>Date.now();
@@ -35,4 +35,4 @@ export async function body(req,max=16000){
 export async function record(db,user,action,target){await run(db,'INSERT INTO audit VALUES(?,?,?,?,?)',uid(),user?.id||null,clip(action,60),clip(target,200),now())}
 export const isAdmin=u=>u?.role==='admin'&&!u.api;
 export const isMember=u=>!!u;
-export function htmlText(html=''){return String(html).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ').replace(/<\/?(?:br|p|div|li|tr|h[1-6])\b[^>]*>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/&amp;/gi,'&').trim()}
+export {MAX_BODY, htmlText} from './email-content.js';

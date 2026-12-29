@@ -1,15 +1,18 @@
-import {$,t,ls,esc} from './util.js';
+import {WORKSPACE_PALETTES,setWorkspacePalette} from './workspace-palette.js?v=3.1';
+import {$,t,ls,esc} from './util.js?v=3.1';
 import {themeProfile} from './theme-profiles.js';
 import {nextHoliday,countdownUnits} from './holidays.js';
 import {syncMusic} from './music.js';
-export const themes=[['tet','Tết Nguyên đán','Lunar New Year','#8d1a2a','#e7bf70','🏮'],['classic','Classic Green','Classic Green','#115b48','#b6e8cb','✉'],['dark','Midnight Dark','Midnight Dark','#172033','#a8b3ff','☾'],['blue','Modern Blue','Modern Blue','#23479b','#b2d2ff','◆'],['midautumn','Trung Thu','Mid-Autumn','#433080','#f5c46b','🌕'],['christmas','Giáng sinh','Christmas','#20573b','#f0c380','❄']];
+export const themes=[['tet','Tết Nguyên đán','Lunar New Year','🏮'],['classic','Classic Green','Classic Green','✉'],['dark','Midnight Dark','Midnight Dark','☾'],['blue','Modern Blue','Modern Blue','◆'],['midautumn','Trung Thu','Mid-Autumn','🌕'],['christmas','Giáng sinh','Christmas','❄']].map(([id,vi,en,symbol])=>[id,vi,en,WORKSPACE_PALETTES[id].primary,WORKSPACE_PALETTES[id].accent,symbol]);
 export function themeCards(current){return '<div class="theme-grid">'+themes.map(([id,vi,en,c,a,s])=>'<button type="button" class="theme-card '+(current===id?'active':'')+'" data-theme-choice="'+id+'"><span class="sample" style="background:'+c+';border-bottom:6px solid '+a+'">'+s+'</span><strong>'+esc(t(vi,en))+'</strong></button>').join('')+'</div>'}
 export function activeTheme(c){const local=ls('dcm_theme');return c.allowPersonalTheme&&themes.some(x=>x[0]===local)?local:c.theme||'tet'}
 export function motion(c){const p=themeProfile(c,activeTheme(c));return p.animation==='off'?'off':ls('dcm_motion',p.animation||'full')}
 export function applyTheme(c){
  const theme=activeTheme(c),p=themeProfile(c,theme),m=motion(c),root=document.documentElement;root.dataset.theme=theme;root.dataset.motion=m;
- root.style.removeProperty('--primary');root.style.removeProperty('--primary2');root.style.removeProperty('--accent');
- if(p.primary)root.style.setProperty('--primary',p.primary);if(p.accent)root.style.setProperty('--accent',p.accent);
+ const palette=setWorkspacePalette(root,theme,p);
+ // Keep navigation and generic action buttons on the same theme. In the
+ // mailbox itself, semantic text colors use dedicated contrast-safe tokens.
+ for(const [name,color] of Object.entries({'--primary':palette.primary,'--primary2':palette.deep,'--accent':palette.accent,'--onprimary':palette.on}))root.style.setProperty(name,color);
  const decor=$('#decor');decor.replaceChildren();
  if(p.particles&&m!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   const total=m==='light'?8:theme==='christmas'?28:18;

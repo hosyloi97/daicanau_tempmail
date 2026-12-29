@@ -8,7 +8,7 @@ const ORIGIN='https://mail.daicanau.site';
 const digest=async s=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))).toString('hex');
 function setup(){
   const sqlite=new DatabaseSync(':memory:');
-  sqlite.exec('PRAGMA foreign_keys=ON;'+schema+readFileSync(new URL('../migrations/0002_password_auth.sql',import.meta.url),'utf8')+readFileSync(new URL('../migrations/0003_platform.sql',import.meta.url),'utf8'));
+  sqlite.exec('PRAGMA foreign_keys=ON;'+schema+readFileSync(new URL('../migrations/0002_password_auth.sql',import.meta.url),'utf8')+readFileSync(new URL('../migrations/0003_platform.sql',import.meta.url),'utf8')+readFileSync(new URL('../migrations/0004_html_email.sql',import.meta.url),'utf8'));
   const DB={async batch(stmts){sqlite.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());sqlite.exec('COMMIT');return out}catch(e){sqlite.exec('ROLLBACK');throw e}},prepare(sql){let params=[];return {bind(...args){params=args;return this},async first(){return sqlite.prepare(sql).get(...params)||null},async all(){return {results:sqlite.prepare(sql).all(...params)}},async run(){sqlite.prepare(sql).run(...params);return {success:true}}}}};
   return {env:{DB,PUBLIC_ORIGIN:ORIGIN,RATE_SECRET:'test-only',ASSETS:{async fetch(){return new Response('site')}}},sqlite}
 }
@@ -102,6 +102,8 @@ test('large email is rejected before parsing; HTML-only message is converted to 
   const list=await request(env,'/mailboxes/'+m.id+'/messages');
   const message=(await request(env,'/mailboxes/'+m.id+'/messages/'+list.data.messages[0].id)).data.message;
   assert.equal(message.body,'OTP: 123456');
+  assert.equal(message.html,'<script>alert(1)</script><p>OTP: 123456</p>');
+  assert.deepEqual(message.codes,['123456']);
 });
 test('release deletes only owned inbox and removes old messages before reuse',async()=>{
  const {env,sqlite}=setup(),a=await session(sqlite,'a'),b=await session(sqlite,'b');
@@ -157,23 +159,30 @@ test('community request requires DNS + signed test delivery + admin and prevents
  try{
  const v=await request(env,'/domain-requests/'+r.id+'/verify',{auth:b,body:{}});assert.equal(v.data.verified,true);
  const {hmac,digest}=await import('../src/helpers.js');
- async function bridge(to,nonce=crypto.randomUUID(),bad=false){const stamp=String(Date.now()),raw=JSON.stringify({to,text:'OTP: 123456',sender:'sender@example.net',subject:'Test',from:'sender@example.net',rawSize:120}),sig=await hmac(await digest(r.bridgeSecret),'bridge.example\n'+stamp+'\n'+nonce+'\n'+raw);const res=await fetchHandler(new Request(ORIGIN+'/api/ingress',{method:'POST',body:raw,headers:{'content-type':'application/json','x-dcm-domain':'bridge.example','x-dcm-time':stamp,'x-dcm-nonce':nonce,'x-dcm-signature':bad?'0'.repeat(64):sig}}),env);return res.status}
+ async function bridge(to,nonce=crypto.randomUUID(),bad=false,html){const stamp=String(Date.now()),raw=JSON.stringify({to,text:'OTP: 123456',...(html===undefined?{}:{html}),sender:'sender@example.net',subject:'Test',from:'sender@example.net',rawSize:120}),sig=await hmac(await digest(r.bridgeSecret),'bridge.example\n'+stamp+'\n'+nonce+'\n'+raw);const res=await fetchHandler(new Request(ORIGIN+'/api/ingress',{method:'POST',body:raw,headers:{'content-type':'application/json','x-dcm-domain':'bridge.example','x-dcm-time':stamp,'x-dcm-nonce':nonce,'x-dcm-signature':bad?'0'.repeat(64):sig}}),env);return res.status}
  assert.equal(await bridge(r.probeAddress,crypto.randomUUID(),true),401);const nonce=crypto.randomUUID();assert.equal(await bridge(r.probeAddress,nonce),200);assert.equal(await bridge(r.probeAddress,nonce),409);
  assert.equal((await request(env,'/admin/domain-requests/'+r.id,{auth:b,body:{approve:true}})).status,403);
  assert.equal((await request(env,'/admin/domain-requests/'+r.id,{auth:a,body:{approve:true}})).status,200);
  const m=(await request(env,'/mailboxes',{auth:b,body:box('test','private','bridge.example')})).data.mailbox;
  assert.equal(await bridge(m.address),200);
- assert.equal((await request(env,'/mailboxes/'+m.id+'/messages',{auth:b})).data.messages.length,1);
+ const html='<table><tr><td><a href="https://example.test/login">Sign in</a></td></tr></table>';
+ assert.equal(await bridge(m.address,crypto.randomUUID(),false,html),200);
+ assert.equal(await bridge(m.address,crypto.randomUUID(),false,42),400);
+ const list=(await request(env,'/mailboxes/'+m.id+'/messages',{auth:b})).data.messages;assert.equal(list.length,2);
+ assert.ok(list.every(x=>!('html' in x)));
+ const details=await Promise.all(list.map(x=>request(env,'/mailboxes/'+m.id+'/messages/'+x.id,{auth:b})));
+ assert.ok(details.some(x=>x.data.message.html===html));assert.ok(details.some(x=>x.data.message.html===''));
+ assert.equal((await request(env,'/mailboxes/'+m.id+'/messages/'+list[0].id,{auth:a})).status,404);
  assert.equal((await request(env,'/mailboxes/'+m.id+'/messages',{auth:a})).status,404)
  }finally{globalThis.fetch=original}
 });
 test('V1.1 rows, old password hashes and mailbox ownership survive migration',async()=>{
  const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON;'+schema+readFileSync(new URL('../migrations/0002_password_auth.sql',import.meta.url),'utf8'));
  db.exec("INSERT INTO users(id,google_sub,name,email,created_at,username,password_hash,password_salt) VALUES ('old','local:old','legacy','','1','legacy','oldhash','salt'); INSERT INTO mailboxes(id,domain_id,local_part,owner_id,visibility,created_at) VALUES ('oldbox',1,'old','old','private',1); INSERT INTO messages(id,mailbox_id,sender,envelope_from,subject,body,received_at,raw_size) VALUES ('oldmail','oldbox','a','a','old','body',1,10);");
- db.exec(readFileSync(new URL('../migrations/0003_platform.sql',import.meta.url),'utf8'));
+ db.exec(readFileSync(new URL('../migrations/0003_platform.sql',import.meta.url),'utf8')+readFileSync(new URL('../migrations/0004_html_email.sql',import.meta.url),'utf8'));
  assert.equal(db.prepare("SELECT hash_version FROM users WHERE id='old'").get().hash_version,1);
  assert.equal(db.prepare("SELECT owner_id FROM mailboxes WHERE id='oldbox'").get().owner_id,'old');
- assert.equal(db.prepare("SELECT body FROM messages WHERE id='oldmail'").get().body,'body');
+ assert.deepEqual({...db.prepare("SELECT body,body_html FROM messages WHERE id='oldmail'").get()},{body:'body',body_html:''});
 });
 
 test('direct mailbox URL serves app shell, and CSP forbids third-party scripts', async()=>{
@@ -192,4 +201,67 @@ test('bulk delete chunks respect D1 bind limit and preserve other owners',async(
  assert.equal((await request(env,'/mailboxes/bulk-delete',{auth:a,body:{ids}})).status,200);
  assert.equal(sqlite.prepare("SELECT count(*) n FROM mailboxes WHERE owner_id='a'").get().n,0);
  assert.equal((await request(env,'/mine',{auth:b})).data.mailboxes.length,1);
+});
+
+
+test('HTML-only email keeps link and layout, preview skips Outlook comment and blank lines',async()=>{
+ const {env,sqlite}=setup();
+ const auth=await session(sqlite,'a');
+ const m=(await request(env,'/mailboxes',{auth,body:box('html','private')})).data.mailbox;
+ const html='<!doctype html><html><head><title>title</title><style>p{color:red}</style><!--[if mso]><xml><dpi>96</dpi></xml><![endif]--></head><body>'+('\n '.repeat(50))+'<h1>Sign in to your account</h1><p>Click below.&#160; &amp; Help &#183; Privacy</p><a style="padding:12px;background-color:#111;color:white" href="https://example.test/sign-in?token=demo&amp;x=2">Sign in</a></body></html>';
+ await receiveEmail({to:m.address,from:'sender@example.com',rawSize:1500,setReject(){assert.fail('unexpected reject')}},env,async()=>({subject:'Link',html,text:'   \n   '}));
+ const list=(await request(env,'/mailboxes/'+m.id+'/messages',{auth})).data.messages;assert.equal(list.length,1);assert.match(list[0].preview,/^Sign in to your account Click below/);assert.equal(list[0].html,undefined);
+ const path='/mailboxes/'+m.id+'/messages/'+list[0].id;
+ const detail=(await request(env,path,{auth})).data.message;
+ assert.equal(detail.html,html);assert.match(detail.body,/Help · Privacy/);assert.deepEqual(detail.codes,[]);
+ assert.equal((await request(env,path)).status,404);
+});
+test('legacy preview collapses whitespace before slicing; migration keeps stored text intact',async()=>{
+ const {env,sqlite}=setup();const m=(await request(env,'/mailboxes',{body:box('legacy')})).data.mailbox;await deliver(env,m.address);
+ const body='96'+(' \n'.repeat(100))+'Sign in to your account&#160; Help &#183; Privacy';
+ sqlite.prepare('UPDATE messages SET body=?').run(body);
+ const list=(await request(env,'/mailboxes/'+m.id+'/messages')).data.messages;assert.equal(list[0].preview,'96 Sign in to your account Help · Privacy');
+ const detail=(await request(env,'/mailboxes/'+m.id+'/messages/'+list[0].id)).data.message;
+ assert.match(detail.body,/Sign in to your account/);assert.equal(detail.html,'');
+ assert.equal(sqlite.prepare('SELECT body FROM messages').get().body,body);
+});
+
+test('real MIME multipart parse and native delivery (requires npm install)',async t=>{
+ let PostalMime;
+ try{({default:PostalMime}=await import('postal-mime'))}catch(e){if(e.code==='ERR_MODULE_NOT_FOUND'){t.skip('postal-mime not installed');return}throw e}
+ const {env}=setup();const m=(await request(env,'/mailboxes',{body:box('mime')})).data.mailbox;
+ const html='<html><head><style>.cta{color:white}</style></head><body><h1>Account sign-in</h1><a class="cta" href="https://example.test/confirm?token=fake">Sign in</a></body></html>';
+ const raw=['From: Tester <sender@example.test>','To: '+m.address,'Subject: Verify account','MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="dcm-test-boundary"','','--dcm-test-boundary','Content-Type: text/plain; charset=utf-8','Content-Transfer-Encoding: quoted-printable','','Account sign-in','--dcm-test-boundary','Content-Type: text/html; charset=utf-8','Content-Transfer-Encoding: base64','',Buffer.from(html).toString('base64'),'--dcm-test-boundary--',''].join('\r\n');
+ const bytes=new TextEncoder().encode(raw);
+ await receiveEmail({to:m.address,from:'sender@example.test',raw:bytes,rawSize:bytes.length,setReject(){assert.fail('MIME delivery rejected')}},env,x=>PostalMime.parse(x));
+ const list=(await request(env,'/mailboxes/'+m.id+'/messages')).data.messages;
+ const detail=(await request(env,'/mailboxes/'+m.id+'/messages/'+list[0].id)).data.message;
+ assert.match(detail.body,/Account sign-in/);assert.ok(detail.html.includes('https://example.test/confirm?token=fake'));
+});
+
+
+test('email policies preserve script and connection isolation while permitting HTTPS images',async()=>{
+ const {env}=setup();
+ const main=await fetchHandler(new Request(ORIGIN+'/'),env);const sitePolicy=main.headers.get('content-security-policy');
+ assert.match(sitePolicy,/img-src 'self' data: https:;/);assert.match(sitePolicy,/frame-ancestors 'none'/);
+ assert.match(sitePolicy,/script-src 'self';/);assert.match(sitePolicy,/connect-src 'self';/);
+ for(const remote of [false,true]){
+  const r=await fetchHandler(new Request(ORIGIN+'/email-frame.html?images='+(remote?'1':'0')),env);
+  const csp=r.headers.get('content-security-policy');
+  assert.equal(r.status,200);
+  assert.match(csp,remote?/img-src data: https:;/:/img-src data:;/);
+  assert.match(csp,/sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox$/);
+  assert.match(csp,/connect-src 'none'/);assert.match(csp,/frame-ancestors 'self'/);
+  assert.doesNotMatch(csp,/allow-same-origin|unsafe-eval|script-src 'unsafe-inline'/);
+  assert.equal(r.headers.get('cache-control'),'no-cache, no-store');
+ }
+});
+
+test('frontend JS and CSS avoid stale caching while the mail-frame CSP stays intact',async()=>{
+ const {env}=setup();
+ for(const path of ['/boot.js?v=3.1','/app.js?v=3.1','/email-viewer.js?v=3.1','/style.css?v=3.1']){
+  const r=await fetchHandler(new Request(ORIGIN+path),env);
+  assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);
+  assert.match(r.headers.get('content-security-policy'),/script-src 'self'/);
+ }
 });
