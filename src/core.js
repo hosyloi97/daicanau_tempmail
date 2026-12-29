@@ -1,3 +1,4 @@
+import {emailFramePolicy} from './email-frame-policy.js';
 import {HOUR,DAY,uid,token,now,first,all,run,respond,fail,origin,normalize,localValid,domainValid,splitAddress,body,limit,clip,digest} from './helpers.js';
 import {currentUser,apiUser,passwordAuth,logout,passwordChange,keys} from './auth.js';
 import {domainAccess,directory,domainRoutes,ingress,receiveNative,refreshHealth} from './domains.js';
@@ -16,9 +17,13 @@ async function assets(req,env,url){
  const route=uiPaths.has(p)||splitAddress(p.slice(1));
  const response=await env.ASSETS.fetch(route?new Request(url.origin+'/',req):req);
  const h=new Headers(response.headers);
- h.set('content-security-policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' https:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'");
+ h.set('content-security-policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'");
  h.set('x-content-type-options','nosniff');h.set('referrer-policy','no-referrer');h.set('permissions-policy','camera=(), microphone=(), geolocation=()');
- if(route)h.set('cache-control','no-cache, no-store');
+ if(p==='/email-frame.html'){
+  h.set('content-security-policy',emailFramePolicy(url.origin,url.searchParams.get('images')==='1'));
+  h.set('cache-control','no-cache, no-store');
+ }else if(route)h.set('cache-control','no-cache, no-store');
+ else if(/\.(?:js|css|html)$/i.test(p))h.set('cache-control','no-cache, no-store, must-revalidate');
  return new Response(response.body,{status:response.status,headers:h});
 }
 async function handle(req,env){

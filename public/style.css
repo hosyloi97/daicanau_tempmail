@@ -38,3 +38,194 @@ html[data-motion=off] .moon-spark,html[data-motion=off] .snowflake{display:none}
 .email-public-warning{font-size:12px;line-height:1.5;margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--muted)}
 #email-reader{min-width:0;overflow-wrap:anywhere}
 #email-reader pre{max-width:100%}
+
+/* V2.3: auto-height isolated reader; only page scrolls for the message. */
+.inbox-grid{grid-template-columns:minmax(230px,34%) minmax(0,1fr);align-items:start}
+.detail{max-height:none;overflow:visible;min-width:0}
+.email-frame{height:160px;min-height:80px;max-width:100%;display:block;width:100%;border:1px solid var(--border);border-radius:8px;background:#fff}
+.inbox-grid.email-expanded{grid-template-columns:minmax(0,1fr)}
+.inbox-grid.email-expanded>.list{display:none}
+.inbox-grid.email-expanded .message-content{max-width:960px;margin-inline:auto}
+@media(max-width:760px){.inbox-grid{display:block}.email-view-toolbar{gap:6px}.email-view-toolbar .btn{font-size:12px;padding:8px 10px}}
+
+/* V2.4 compact sidebar accordion. Native details provides keyboard support. */
+.sidebar-nav{display:flex;flex-direction:column;gap:4px;margin-bottom:16px}
+.sidebar-nav .nav-accordion{margin:0;border:0;min-width:0}
+.nav-accordion-heading{display:flex;align-items:center;gap:10px;min-height:43px;padding:9px 10px;width:100%;border-radius:8px;list-style:none;cursor:pointer;color:var(--muted);font-size:13px;font-weight:700;user-select:none}
+.nav-accordion-heading::-webkit-details-marker{display:none}
+.nav-accordion-heading::marker{content:''}
+.nav-accordion-heading>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.nav-accordion-heading:hover,.nav-accordion[open]>.nav-accordion-heading{background:var(--surface2);color:var(--primary)}
+.nav-accordion.has-current:not([open])>.nav-accordion-heading{color:var(--primary);box-shadow:inset 3px 0 var(--primary);background:var(--surface2)}
+.nav-accordion-arrow{margin-left:auto;transform:rotate(-90deg);transition:transform .16s ease;opacity:.75}
+.nav-accordion[open]>.nav-accordion-heading .nav-accordion-arrow{transform:rotate(0)}
+.nav-accordion-heading:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.nav-accordion-items{margin:3px 0 6px 13px;padding-left:9px;border-left:1px solid var(--border)}
+.sidebar-nav .navitem{padding:8px 9px;font-size:13px;gap:9px}
+@media(prefers-reduced-motion:reduce){.nav-accordion-arrow{transition:none}}
+
+/* V2.5: dedicated reading view, centered original email on a plain surface. */
+.inbox-grid.email-expanded .message-content{max-width:none;margin-inline:auto;padding:22px clamp(14px,2.5vw,36px) 26px}
+.email-back{margin-bottom:18px;font-size:13px}
+.email-frame{width:100%;display:block;min-height:100px;height:180px;border:0;border-radius:0;background:#fff;box-sizing:border-box}
+#email-reader{overflow:hidden}
+#email-reader .email-view-toolbar{margin-top:12px;padding-top:10px}
+#email-reader .email-view-note{margin:7px 0 12px}
+.email-public-warning{margin:9px 0 0;padding:7px 10px}
+.inbox-grid.email-expanded .detail{background:var(--surface)}
+@media(max-width:760px){.inbox-grid.email-expanded .message-content{padding:15px 12px 20px}.email-back{margin-bottom:12px}}
+
+/* V3.0: clean, action-first temporary-mail workspace. Theme colors stay intact. */
+:root{--radius:14px;--sidebar:248px}
+body{font-family:Inter,"Be Vietnam Pro","Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,sans-serif}
+:root[data-theme=tet]{--bg:#f8f7f4;--surface:#fffefa;--surface2:#f7f0e7;--ink:#292426;--muted:#756b69;--border:#e9e2dc}
+.shell>.main{background:var(--bg);isolation:isolate}
+.shell>.sidebar{padding:20px 14px 14px}
+.shell .topbar{height:64px;padding-inline:clamp(16px,3vw,32px)}
+.shell .content{max-width:1390px;padding:25px clamp(16px,3vw,34px) 32px}
+.shell .brand{padding-bottom:20px}
+.shell .brand small{letter-spacing:.35px;text-transform:none;font-size:11px;font-weight:500}
+.shell .new-button{margin-bottom:20px}
+.shell .sidebar-nav{gap:5px}
+.shell #my-mailboxes .btn{font-size:12px;min-height:36px}
+.sidebar-collapse{margin-top:12px;justify-content:flex-start;font-size:12px;color:var(--muted);min-height:36px}
+.mailbox-heading{margin-bottom:15px}
+.mailbox-heading h1{font-size:clamp(23px,2.4vw,30px);letter-spacing:-.5px}
+.mailbox-workspace.address{background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:16px;padding:22px 24px;margin-bottom:20px;box-shadow:var(--shadow)}
+.mailbox-workspace.address:after{display:none}
+.mailbox-workspace.address>*{z-index:auto}
+.mailbox-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px}
+.mailbox-workspace .address-label{letter-spacing:0;color:var(--muted);font-size:13px;font-weight:650}
+.mailbox-workspace .badge{background:var(--surface2);color:var(--muted);display:flex;align-items:center;gap:5px}
+.mailbox-workspace .badge.good{color:var(--success)}
+.mailbox-workspace .badge.warn{color:var(--muted)}
+.address-display{display:flex;gap:12px;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 10px 10px 16px;min-width:0}
+.address-display .address-value{font-size:clamp(20px,2.7vw,30px);margin:0;line-height:1.3;letter-spacing:-.55px;flex:1;min-width:0;font-weight:680}
+.mailbox-workspace .copy-address{background:var(--surface);border-color:var(--border);color:var(--primary);min-height:43px;padding:10px 14px;flex:none;box-shadow:0 2px 4px #28180e09}
+.mailbox-workspace .address-privacy{color:var(--muted);margin:10px 0 0;font-size:12px}
+.mailbox-card-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.mailbox-card-actions .btn{min-height:40px}
+.mailbox-card-actions .quick-create{min-width:145px}
+.mailbox-workspace .iconbtn{background:var(--surface);border-color:var(--border);color:var(--muted)}
+.mailbox-workspace .iconbtn.active{background:var(--surface2);color:var(--primary)}
+.quick-domain{display:flex;align-items:center;gap:5px;min-width:0;color:var(--muted);font-size:12px;max-width:220px}
+.quick-domain span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent-box{max-width:205px;font-size:12px;min-height:40px;background:var(--surface)}
+.inline-field{display:flex;gap:8px;align-items:center}
+.inline-field input{flex:1;min-width:0}
+.inline-field .btn{flex:none}
+.creation-preview{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin:14px 0;display:grid;gap:4px}
+.creation-preview strong{font-size:16px;overflow-wrap:anywhere}
+.inbox{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow)}
+.inbox-head{padding:18px 22px 15px}
+.inbox-head h2{font-size:19px;letter-spacing:-.2px;white-space:nowrap}
+.inbox-unread{font-size:12px;color:var(--primary);white-space:nowrap}
+.inbox-controls{justify-content:flex-end}
+.live-status{font-size:12px;color:var(--muted);white-space:nowrap}
+.live-status .dot{background:var(--success);box-shadow:0 0 0 3px color-mix(in srgb,var(--success) 13%,transparent);margin-right:8px}
+.inbox-filter{padding:0 22px 14px}
+.inbox-filter .searchbox{max-width:540px}
+.inbox-grid{display:block;min-height:0;border-top:1px solid var(--border);border-bottom:0}
+.inbox-grid>.list{border:0;max-height:none;min-width:0}
+.inbox-grid>.detail{overflow:visible;max-height:none}
+.inbox-grid .empty{min-height:255px}
+.message-row{padding:13px 22px;align-items:center;gap:12px;outline-offset:-3px}
+.message-row:last-child{border-bottom:0}
+.message-row.unread{background:color-mix(in srgb,var(--primary) 3%,var(--surface))}
+.message-row:hover,.message-row.unread:hover{background:var(--surface2)}
+.message-row .sender-icon,.reader-sender .sender-icon{border-radius:50%;width:40px;height:40px;border:0;font-size:15px}
+.message-row .sender{font-size:14px}
+.message-row .subject{font-size:14px;margin-top:2px}
+.message-row .preview{font-size:12px;margin-top:3px}
+.message-row .time{font-size:11px}
+.message-row .otp-chip{border-color:color-mix(in srgb,var(--success) 25%,var(--border));background:color-mix(in srgb,var(--success) 7%,var(--surface));color:var(--success);border-radius:7px}
+.inbox-footer{padding:10px 20px;border-top:1px solid var(--border)}
+.compact-inbox .message-row{padding-block:8px}
+.compact-inbox .message-row .sender-icon{width:32px;height:32px;font-size:13px}
+.compact-inbox .message-row .preview{display:none}
+.seasonal-footer{margin-top:24px}
+.seasonal-footer .festive-banner{margin-bottom:0;min-height:92px;padding:15px 20px}
+.seasonal-footer .festive-banner h2{font-size:22px}
+.seasonal-footer .mascot{width:90px;height:77px}
+.seasonal-footer .neutral-banner{display:none}
+.reading-message>.mailbox-heading,.reading-message>.mailbox-workspace,.reading-message>.announcement,.reading-message>.seasonal-footer,.reading-message>.footnote,.reading-message>.footer{display:none}
+.reading-message .inbox-head,.reading-message .inbox-filter,.reading-message .inbox-footer{display:none}
+.reading-message .inbox-grid{border:0}
+.reading-message .inbox{overflow:visible}
+.reading-message .message-content{padding:18px clamp(16px,3.4vw,44px) 30px}
+.reader-actions{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.reader-actions .email-back{margin:0;color:var(--muted)}
+.reader-subject{font-size:clamp(20px,2.5vw,28px);line-height:1.32;font-weight:650;letter-spacing:-.35px;overflow-wrap:anywhere;margin:0 0 20px}
+.reader-sender{display:flex;align-items:flex-start;gap:12px;margin:0 0 14px;min-width:0}
+.reader-sender>.grow{min-width:0;overflow-wrap:anywhere}
+.reader-sender strong{font-size:14px}
+.reader-sender time{flex:none;white-space:nowrap;margin-top:2px}
+.message-metadata summary{list-style:none;display:inline-flex;align-items:center;gap:3px;color:var(--muted);font-size:12px;cursor:pointer}
+.message-metadata summary::-webkit-details-marker{display:none}
+.message-metadata[open]{padding-bottom:8px}
+.message-metadata[open] summary{margin-bottom:5px}
+.reader-body{background:#fff;color:#202124;min-width:0;margin-top:16px;border-radius:8px;overflow:hidden}
+.reader-body pre{color:#272727;padding:18px;margin:0;border:0}
+.reader-body>.small{padding:9px 14px;margin:0;color:#626262}
+.reader-body .email-frame{border:0;max-width:100%;background:#fff}
+.email-public-warning{display:flex;gap:7px;align-items:center;border:none!important;color:var(--muted);font-size:12px;padding:8px 0!important;margin-top:12px;background:none!important}
+html.reading-email #decor,html.reading-email .party{display:none!important}
+@media(min-width:761px){
+ .shell.sidebar-compact{grid-template-columns:76px minmax(0,1fr)}
+ .shell.sidebar-compact .sidebar{padding:18px 12px}
+ .shell.sidebar-compact .brand{justify-content:center;padding-inline:0}
+ .shell.sidebar-compact .brand div,.shell.sidebar-compact .new-button span,.shell.sidebar-compact .sidebar>section,.shell.sidebar-compact .sidebar-footer,.shell.sidebar-compact .nav-accordion-heading span,.shell.sidebar-compact .nav-accordion-arrow,.shell.sidebar-compact .nav-accordion-items,.shell.sidebar-compact .sidebar-collapse span{display:none}
+ .shell.sidebar-compact .nav-accordion-heading,.shell.sidebar-compact .sidebar-collapse{justify-content:center;padding-inline:0}
+ .shell.sidebar-compact .sidebar-collapse{margin-top:auto}
+ .shell.sidebar-compact .new-button{width:100%;padding:10px}
+}
+@media(max-width:1100px){.live-status{display:none}.quick-domain{max-width:150px}.mailbox-card-actions .grow{min-width:0;flex-basis:0}}
+@media(max-width:760px){
+ .shell .topbar{padding:0 12px;height:59px}
+ .shell .content{padding:16px 11px 24px}
+ .shell .sidebar{width:min(285px,85vw)}
+ .shell .sidebar-collapse{display:none}
+ .mailbox-heading{margin-bottom:12px}
+ .mailbox-heading .btn{padding:8px 11px;font-size:12px}
+ .mailbox-workspace.address{padding:15px;margin-bottom:15px}
+ .address-display{padding:8px 8px 8px 11px;gap:8px}
+ .address-display .address-value{font-size:clamp(17px,4.2vw,23px)}
+ .mailbox-workspace .copy-address{width:43px;height:43px;padding:0;justify-content:center}
+ .mailbox-workspace .copy-address span{display:none}
+ .mailbox-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
+ .mailbox-card-actions .btn{width:100%;justify-content:center;font-size:12px;min-width:0}
+ .mailbox-card-actions .quick-domain{grid-column:1/-1;max-width:100%}
+ .mailbox-card-actions .grow{display:none}
+ .mailbox-card-actions .recent-box{width:100%;max-width:none;grid-column:1/-1}
+ .mailbox-card-actions .iconbtn{width:auto;min-width:40px}
+ .inbox-head{padding:15px 13px 11px}
+ .inbox-head h2{font-size:17px}
+ .inbox-head p{font-size:11px}
+ .inbox-unread{font-size:10px}
+ .inbox-head .btn{padding:9px}
+ .inbox-head #refresh span{display:none}
+ .inbox-filter{padding:0 12px 12px;gap:7px}
+ .inbox-filter .searchbox{flex-basis:100%;max-width:none}
+ .message-row{padding:12px 12px;gap:9px}
+ .message-row .sender-icon{width:34px;height:34px}
+ .message-row .time{font-size:10px}
+ .message-row .sender,.message-row .subject{font-size:13px}
+ .inbox-footer{padding:10px 12px;justify-content:flex-end}
+ .inbox-footer>.small{display:none}
+ .reading-message .message-content{padding:15px 12px 22px}
+ .reader-actions{margin-bottom:15px}
+ .reader-sender{gap:9px}
+ .reader-sender time{font-size:10px;max-width:88px;white-space:normal;text-align:right}
+ .reader-subject{font-size:20px}
+ .reader-body{margin-inline:-4px}
+ .seasonal-footer{margin-top:15px}
+ .seasonal-footer .festive-banner{padding:12px 14px}
+}
+@media(max-width:380px){.shell .topbar #command,.shell .topbar #sign-up{display:none}.inbox-head .flex{gap:5px}.mailbox-card-actions .btn .ico{width:16px;height:16px}.inbox-unread{display:none}}
+.address-qr-card{display:grid;justify-items:center;gap:12px;padding:6px 0 3px}
+.address-qr-card canvas{display:block;width:min(100%,260px);height:auto;image-rendering:pixelated;background:#fff;border:1px solid var(--border);border-radius:8px}
+.address-qr-card p{font-size:14px;overflow-wrap:anywhere;text-align:center;max-width:100%}
+.mailbox-mini-actions{display:flex;gap:6px;align-items:center}
+.mailbox-mini-actions .iconbtn{flex:none}
+@media(max-width:760px){.mailbox-mini-actions{grid-column:1/-1;justify-content:flex-end}.mailbox-mini-actions .iconbtn{width:40px}.mailbox-card-actions .recent-box{grid-column:1/-1}}
+@media(max-width:520px){.shell .topbar #sign-up{display:none}.shell .top-actions{gap:5px}.shell .topbar .btn{padding-inline:9px}}

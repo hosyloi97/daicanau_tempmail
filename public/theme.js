@@ -1,4 +1,4 @@
-import {$,t,ls,esc} from './util.js';
+import {$,t,ls,esc} from './util.js?v=3.0';
 import {themeProfile} from './theme-profiles.js';
 import {nextHoliday,countdownUnits} from './holidays.js';
 import {syncMusic} from './music.js';

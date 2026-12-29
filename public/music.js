@@ -1,4 +1,4 @@
-import {$,t,ls,save,icon} from './util.js';
+import {$,t,ls,save,icon} from './util.js?v=3.0';
 import {defaultMusic,validMusicUrl} from './theme-profiles.js';
 export const soundPreference=()=>ls('dcm_music','on')!=='off';
 export const userVolume=()=>{const raw=ls('dcm_music_volume','');const v=Number(raw);return raw!==''&&Number.isFinite(v)?Math.max(0,Math.min(100,v)):null};

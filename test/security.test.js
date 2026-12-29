@@ -238,3 +238,30 @@ test('real MIME multipart parse and native delivery (requires npm install)',asyn
  const detail=(await request(env,'/mailboxes/'+m.id+'/messages/'+list[0].id)).data.message;
  assert.match(detail.body,/Account sign-in/);assert.ok(detail.html.includes('https://example.test/confirm?token=fake'));
 });
+
+
+test('email policies preserve script and connection isolation while permitting HTTPS images',async()=>{
+ const {env}=setup();
+ const main=await fetchHandler(new Request(ORIGIN+'/'),env);const sitePolicy=main.headers.get('content-security-policy');
+ assert.match(sitePolicy,/img-src 'self' data: https:;/);assert.match(sitePolicy,/frame-ancestors 'none'/);
+ assert.match(sitePolicy,/script-src 'self';/);assert.match(sitePolicy,/connect-src 'self';/);
+ for(const remote of [false,true]){
+  const r=await fetchHandler(new Request(ORIGIN+'/email-frame.html?images='+(remote?'1':'0')),env);
+  const csp=r.headers.get('content-security-policy');
+  assert.equal(r.status,200);
+  assert.match(csp,remote?/img-src data: https:;/:/img-src data:;/);
+  assert.match(csp,/sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox$/);
+  assert.match(csp,/connect-src 'none'/);assert.match(csp,/frame-ancestors 'self'/);
+  assert.doesNotMatch(csp,/allow-same-origin|unsafe-eval|script-src 'unsafe-inline'/);
+  assert.equal(r.headers.get('cache-control'),'no-cache, no-store');
+ }
+});
+
+test('frontend JS and CSS avoid stale caching while the mail-frame CSP stays intact',async()=>{
+ const {env}=setup();
+ for(const path of ['/boot.js?v=3.0','/app.js?v=3.0','/email-viewer.js?v=3.0','/style.css?v=3.0']){
+  const r=await fetchHandler(new Request(ORIGIN+path),env);
+  assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);
+  assert.match(r.headers.get('content-security-policy'),/script-src 'self'/);
+ }
+});
