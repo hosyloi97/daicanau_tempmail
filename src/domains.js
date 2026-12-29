@@ -1,4 +1,5 @@
-import {DAY,HOUR,MAX_BODY,MAX_RAW,token,digest,hmac,uid,now,first,all,run,respond,fail,normalize,domainValid,splitAddress,clip,equal,body,limit,record,htmlText} from './helpers.js';
+import {DAY,HOUR,MAX_RAW,token,digest,hmac,uid,now,first,all,run,respond,fail,normalize,domainValid,splitAddress,clip,equal,body,limit,record} from './helpers.js';
+import {contentParts} from './email-content.js';
 export async function dns(name,type){
  const u=new URL('https://cloudflare-dns.com/dns-query');u.search=new URLSearchParams({name,type}).toString();
  const r=await fetch(u,{headers:{accept:'application/dns-json'},signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('dns unavailable');const j=await r.json();
@@ -59,9 +60,9 @@ export async function approveDomain(db,admin,id,approve,reason=''){
  await record(db,admin,'domain.approve',r.domain);return respond({ok:true});
 }
 export async function storeEmail(db,mailbox,domain,data,from,rawSize){
- const sender=clip(data.from?.address||from||'(unknown)',320),name=clip(data.from?.name||'',150).trim(),text=clip(data.text||htmlText(data.html)||'',MAX_BODY);
+ const sender=clip(data.from?.address||from||'(unknown)',320),name=clip(data.from?.name||'',150).trim(),{text,html}=contentParts(data);
  // Atomic mailbox-ID conditional insertion. Old UUIDs are never reused.
- const result=await first(db,'INSERT INTO messages(id,mailbox_id,sender,envelope_from,subject,body,received_at,attachment_count,raw_size) SELECT ?,m.id,?,?,?,?,?,?,? FROM mailboxes m JOIN domains d ON d.id=m.domain_id WHERE m.id=? AND d.enabled=1 RETURNING id',uid(),name?name+' <'+sender+'>':sender,clip(from,320),clip(data.subject||'(Không có tiêu đề)',1000),text,now(),Number(data.attachmentCount??data.attachments?.length??0)||0,Number(rawSize)||0,mailbox);
+ const result=await first(db,'INSERT INTO messages(id,mailbox_id,sender,envelope_from,subject,body,body_html,received_at,attachment_count,raw_size) SELECT ?,m.id,?,?,?,?,?,?,?,? FROM mailboxes m JOIN domains d ON d.id=m.domain_id WHERE m.id=? AND d.enabled=1 RETURNING id',uid(),name?name+' <'+sender+'>':sender,clip(from,320),clip(data.subject||'(Không có tiêu đề)',1000),text,html,now(),Number(data.attachmentCount??data.attachments?.length??0)||0,Number(rawSize)||0,mailbox);
  if(!result)return false;
 
  return true;
@@ -85,11 +86,11 @@ export async function ingress(req,env){
  const expected=await hmac(r.bridge_hash,domain+'\n'+stamp+'\n'+nonce+'\n'+raw);if(!equal(expected,sig))return fail('Unauthorized',401);
  if(!await limit(req,env,'ingress',2000,HOUR,{id:r.id}))return fail('Rate limited',429);
  let b;try{b=JSON.parse(raw)}catch{return fail('Invalid message',400)}
- const p=splitAddress(b?.to);if(!p||p[1]!==domain||typeof b?.text!=='string'||!Number.isFinite(b.rawSize)||b.rawSize>MAX_RAW||b.rawSize<0)return fail('Invalid recipient/message',400);
+ const p=splitAddress(b?.to);if(!p||p[1]!==domain||(typeof b?.text!=='string'||(b.html!==undefined&&typeof b.html!=='string'))||!Number.isFinite(b.rawSize)||b.rawSize>MAX_RAW||b.rawSize<0)return fail('Invalid recipient/message',400);
  if(!await first(db,'INSERT INTO ingress_nonces VALUES(?,?) ON CONFLICT(key) DO NOTHING RETURNING key',r.id+':'+nonce,now()+600000))return fail('Replay',409);
  if(p[0]===r.probe){await run(db,'UPDATE domain_requests SET test_at=? WHERE id=?',now(),r.id);return respond({ok:true,probe:true})}
  if(r.status!=='approved')return fail('Domain pending',403);
  const m=await first(db,"SELECT m.id FROM mailboxes m JOIN domains d ON d.id=m.domain_id WHERE m.local_part=? AND d.name=? AND d.enabled=1 AND d.ingress='bridge'",p[0],domain);if(!m)return fail('Recipient unavailable',404);
- if(!await storeEmail(db,m.id,domain,{from:{address:clip(b.sender,320),name:clip(b.senderName,150)},subject:b.subject,text:b.text,attachmentCount:Math.max(0,Math.min(1000,Number(b.attachmentCount)||0))},b.from,b.rawSize))return fail('Recipient unavailable',404);
+ if(!await storeEmail(db,m.id,domain,{from:{address:clip(b.sender,320),name:clip(b.senderName,150)},subject:b.subject,text:b.text,html:b.html,attachmentCount:Math.max(0,Math.min(1000,Number(b.attachmentCount)||0))},b.from,b.rawSize))return fail('Recipient unavailable',404);
  return respond({ok:true});
 }

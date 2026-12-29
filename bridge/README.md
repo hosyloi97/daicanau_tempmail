@@ -1,4 +1,4 @@
-# Daicanau Mail – Domain Bridge V2.0
+# Daicanau Mail – Domain Bridge V2.2
 
 This is the optional inbound connector for domain contributors, not the existing Daicanau Mail Worker. It runs in your own Cloudflare account. Never share an account-wide Cloudflare API token.
 
@@ -27,4 +27,4 @@ This is the optional inbound connector for domain contributors, not the existing
 6. From a separate genuine email account send a test message to the exact probe address. In My domains click Verify DNS and Refresh. Both DNS and test delivery must show as valid. The site administrator should send an independent test and approve manually. The domain is not available before approval.
 7. Once approved create a temporary address on the new domain and confirm an actual email is received. To revoke or rotate the connector secret use My domains and update the same bridge Worker; old keys stop working.
 
-Bridge receives only; no SMTP send, attachment downloads or delivery guarantee. It sends a bounded JSON message, signed with HMAC including timestamp and replay nonce, over HTTPS. A contributor controls their own routing and may have access to mail received by their domain. Keep the Worker and DNS under your control. The site only stores the text body and attachment count.
+Bridge receives only; no SMTP send, attachment downloads or delivery guarantee. It sends a bounded JSON message, signed with HMAC including timestamp and replay nonce, over HTTPS. A contributor controls their own routing and may have access to mail received by their domain. Keep the Worker and DNS under your control. The site stores the text body, bounded HTML body and attachment count. Upgrade the main Worker and its 0004 migration before deploying this bridge. Older bridges continue forwarding text-only messages. Existing bridge secrets and routing do not need to change.

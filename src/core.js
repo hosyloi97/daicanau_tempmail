@@ -3,6 +3,7 @@ import {currentUser,apiUser,passwordAuth,logout,passwordChange,keys} from './aut
 import {domainAccess,directory,domainRoutes,ingress,receiveNative,refreshHealth} from './domains.js';
 import {config,publicConfig,page} from './config.js';
 import {adminRoutes} from './admin.js';
+import {displayText,makePreview} from './email-content.js';
 import {findCodes} from '../public/otp.js';
 const base='SELECT m.id,m.local_part,m.visibility,m.owner_id,m.creator_id,m.created_at,d.name AS domain,d.kind,d.owner_id AS domain_owner,d.enabled FROM mailboxes m JOIN domains d ON d.id=m.domain_id';
 const owns=(m,u)=>!!u&&(m?.owner_id===u.id||m?.creator_id===u.id);
@@ -104,11 +105,11 @@ async function handle(req,env){
   if(sub==='messages'){
    if(method==='DELETE'){if(!owns(m,user))return fail('Không có quyền xóa.',403,'forbidden');await run(db,'DELETE FROM messages WHERE mailbox_id=?'+(mid?' AND id=?':''),id,...(mid?[mid]:[]));return respond({ok:true})}
    if(method==='POST'&&mid&&action==='read'&&user&&!user.api){await run(db,'INSERT INTO message_reads(user_id,message_id) SELECT ?,id FROM messages WHERE id=? AND mailbox_id=? ON CONFLICT DO NOTHING',user.id,mid,id);return respond({ok:true})}
-   if(method==='GET'&&mid){const x=await first(db,'SELECT id,sender,envelope_from AS envelopeFrom,subject,body,received_at AS receivedAt,attachment_count AS attachmentCount,raw_size AS rawSize FROM messages WHERE mailbox_id=? AND id=?',id,mid);return x?respond({message:{...x,codes:findCodes(x.subject,x.body)}}):fail('Không tìm thấy thư.',404,'notFound')}
+   if(method==='GET'&&mid){const x=await first(db,'SELECT id,sender,envelope_from AS envelopeFrom,subject,body,body_html AS html,received_at AS receivedAt,attachment_count AS attachmentCount,raw_size AS rawSize FROM messages WHERE mailbox_id=? AND id=?',id,mid);return x?respond({message:{...x,body:displayText(x.body,!x.html),codes:findCodes(x.subject,displayText(x.body,!x.html))}}):fail('Không tìm thấy thư.',404,'notFound')}
    if(method==='GET'&&!mid){
     const p=Math.max(0,Math.min(1000,parseInt(url.searchParams.get('page')||'0',10)||0)),q=clip(url.searchParams.get('q'),150).toLowerCase(),unread=url.searchParams.get('unread')==='1'&&!!user;
-    const rows=await all(db,"SELECT x.id,x.sender,x.subject,substr(x.body,1,140) AS preview,substr(x.body,1,8000) AS sample,x.received_at AS receivedAt,x.attachment_count AS attachmentCount,EXISTS(SELECT 1 FROM message_reads r WHERE r.user_id=? AND r.message_id=x.id) AS read FROM messages x WHERE x.mailbox_id=? AND (?='' OR instr(lower(x.subject||' '||x.sender||' '||x.body),?)>0) "+(unread?'AND NOT EXISTS(SELECT 1 FROM message_reads r WHERE r.user_id=? AND r.message_id=x.id) ':'')+'ORDER BY x.received_at DESC,x.id DESC LIMIT 51 OFFSET ?',user?.id||'',id,q,q,...(unread?[user.id]:[]),p*50);
-    return respond({messages:rows.slice(0,50).map(({sample,...x})=>({...x,codes:findCodes(x.subject,sample)})),hasMore:rows.length>50,page:p,mailbox:dto(m,user)})
+    const rows=await all(db,"SELECT x.id,x.sender,x.subject,substr(x.body,1,8000) AS sample,(x.body_html='') AS legacy,x.received_at AS receivedAt,x.attachment_count AS attachmentCount,EXISTS(SELECT 1 FROM message_reads r WHERE r.user_id=? AND r.message_id=x.id) AS read FROM messages x WHERE x.mailbox_id=? AND (?='' OR instr(lower(x.subject||' '||x.sender||' '||x.body),?)>0) "+(unread?'AND NOT EXISTS(SELECT 1 FROM message_reads r WHERE r.user_id=? AND r.message_id=x.id) ':'')+'ORDER BY x.received_at DESC,x.id DESC LIMIT 51 OFFSET ?',user?.id||'',id,q,q,...(unread?[user.id]:[]),p*50);
+    return respond({messages:rows.slice(0,50).map(({sample,legacy,...x})=>{const text=displayText(sample,!!legacy);return {...x,preview:makePreview(text),codes:findCodes(x.subject,text)}}),hasMore:rows.length>50,page:p,mailbox:dto(m,user)})
    }
   }
  }

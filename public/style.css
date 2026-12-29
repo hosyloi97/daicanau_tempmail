@@ -29,3 +29,12 @@ html[data-motion=off] .moon-spark,html[data-motion=off] .snowflake{display:none}
 #theme-volume,#music-volume{width:100%;accent-color:var(--primary);cursor:pointer}
 @media(max-width:760px){.holiday-count{order:3;width:100%;align-items:flex-start}.holiday-date{text-align:left}.season-symbol{font-size:40px}.neutral-banner{min-height:84px}.top-actions .music-toggle{padding:7px;min-width:36px}.top-actions{gap:5px}}
 @media(prefers-reduced-motion:reduce){.snowflake,.moon-spark{display:none!important}.mascot,.lantern{animation:none!important}}
+
+/* V2.2: isolated HTML message viewer */
+.email-view-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.email-view-option.active{border-color:var(--primary);color:var(--primary);font-weight:700}
+.email-view-note{margin:10px 0;line-height:1.5}
+.email-frame{display:block;width:100%;height:clamp(320px,65vh,740px);border:1px solid var(--border);border-radius:8px;background:white}
+.email-public-warning{font-size:12px;line-height:1.5;margin:12px 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--muted)}
+#email-reader{min-width:0;overflow-wrap:anywhere}
+#email-reader pre{max-width:100%}
